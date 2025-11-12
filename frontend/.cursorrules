@@ -1,0 +1,1676 @@
+# 📋 Plataforma SDS Torcedor Arretado - Regras de Arquitetura
+
+> **Versão:** 3.0.0
+> **Última Atualização:** Outubro 2025
+> **Status:** ✅ Em Produção
+
+---
+
+## 🎯 Princípios Fundamentais
+
+### Comunicação
+- Sempre responda em **Português**
+- Seja **sucinto** e **direto** nas soluções
+- Comente código apenas quando solicitado ou necessário
+- Priorize clareza sobre cleverness
+
+### Arquitetura
+- **Feature-Based Modules**: Organização por funcionalidades, não por tipo de arquivo
+- **Colocation**: Mantenha código relacionado junto
+- **Separation of Concerns**: Lógica separada de UI via Custom Hooks
+- **YAGNI (You Aren't Gonna Need It)**: Não adicione abstração até provar que precisa
+- **Rule of Three**: Só abstraia/separe quando tiver 3+ casos de uso real
+- **Optimize for Change**: Isole o que muda com frequência
+
+### Separação Lógica/UI
+- **Custom Hooks Pattern**: Extraia toda lógica para hooks customizados (2 camadas)
+- **Componentes = UI pura**: Apenas JSX e estrutura visual
+- **Hooks = Lógica**: Estado, side effects, lógica de negócio
+- **Testabilidade**: Se consegue testar sem renderizar, a lógica está bem separada
+- **Sem over-engineering**: Evite 3 camadas (hook + UI + connected) - raramente necessário
+
+### React Server Components (RSC)
+- **Server Components por padrão**: Não marque 'use client' a menos que necessário
+- **Client Components sob demanda**: Use 'use client' apenas para interatividade
+- **Empurre 'use client' para baixo**: Mantenha o máximo possível como Server Component
+- **Composição Server + Client**: Server Components podem renderizar Client Components
+- **Zero KB**: Server Components não vão pro bundle do cliente
+
+### TypeScript
+- **Strict Mode**: Sempre ativado
+- **Type-First**: Defina tipos antes de implementar
+- **No Any**: Evite `any`, use `unknown` quando necessário
+- **Inference**: Use inferência de tipos quando óbvio
+
+---
+
+## 🏗️ Arquitetura de Módulos
+
+### Estrutura Base
+
+```
+src/
+├── app/                          # Next.js App Router (páginas/rotas)
+│   ├── layout.tsx                # Root layout
+│   ├── page.tsx                  # Home page
+│   └── (private)/
+│       └── [rota]/
+│           └── page.tsx          # Re-exporta do módulo
+│
+├── modules/                      # Módulos de funcionalidades
+│   └── [nome-do-modulo]/
+│       ├── components/           # Componentes do módulo
+│       ├── hooks/                # Hooks do módulo
+│       ├── api/                  # API calls do módulo
+│       ├── types/                # Types do módulo
+│       ├── schemas/              # Schemas de validação do módulo
+│       ├── utils/                # Utils do módulo
+│       └── pages/                # Páginas do módulo
+│           └── [nome-da-pagina]/
+│               ├── components/   # Componentes específicos da página
+│               ├── [nome-da-pagina].tsx
+│               └── index.ts
+│
+├── components/                   # Componentes globais compartilhados
+│   └── [component-name]/
+│       ├── [component-name].tsx
+│       └── index.ts
+│
+├── hooks/                        # Hooks customizados globais
+│   └── use-[hook-name].ts
+│
+├── utils/                        # Funções utilitárias e formatters
+│   └── [util-name].ts
+│
+├── types/                        # Types/Interfaces globais
+│   └── [type-name].ts
+│
+├── api/                          # Funções de fetch e API calls globais
+│   ├── client.ts                 # Configuração do cliente HTTP
+│   └── [resource].api.ts        # Endpoints por recurso
+│
+├── schemas/                      # Schemas de validação compartilhados
+│   └── [schema-name].schema.ts
+│
+├── constants/                    # Constantes da aplicação
+│   ├── routes.ts                 # Constantes de rotas
+│   └── messages.ts               # Mensagens fixas
+│
+└── lib/                          # Configurações de bibliotecas
+    └── [lib-config].ts
+```
+
+### Exemplo Completo: Módulo Fans
+
+```
+src/modules/fans/
+├── components/                        # Componentes compartilhados do módulo
+│   ├── fans-group-card/
+│   │   ├── fans-group-card.tsx
+│   │   └── index.ts
+│   └── fans-group-form/
+│       ├── fans-group-form.tsx
+│       └── index.ts
+│
+├── hooks/                             # Hooks compartilhados do módulo
+│   ├── use-fans-groups.ts             # Hook de fetch de torcidas
+│   ├── use-fans-group-form.ts         # Hook de lógica do formulário
+│   └── use-fans-group-table.ts        # Hook de lógica da tabela
+│
+├── api/                               # API calls do módulo
+│   ├── fans-groups.api.ts             # CRUD de torcidas
+│   └── fans.api.ts                    # CRUD de torcedores
+│
+├── types/                             # Types do módulo
+│   ├── fans-group.types.ts
+│   └── fan.types.ts
+│
+├── schemas/                           # Schemas de validação
+│   ├── fans-group.schema.ts           # Schema Zod do formulário
+│   └── fan.schema.ts
+│
+├── utils/                             # Utils específicos do módulo
+│   └── format-cnpj.ts
+│
+└── pages/                             # Páginas do módulo
+    ├── fans-groups-list/              # Listagem de torcidas
+    │   ├── components/                # Componentes APENAS desta página
+    │   │   └── organized-fans-group-table/
+    │   │       ├── organized-fans-group-table.tsx
+    │   │       └── index.ts
+    │   ├── fans-groups-list.tsx
+    │   └── index.ts
+    │
+    └── fans-group-new/                # Cadastro de torcida
+        ├── components/                # Componentes APENAS desta página
+        │   └── group-form-wrapper/
+        │       ├── group-form-wrapper.tsx
+        │       └── index.ts
+        ├── fans-group-new.tsx
+        └── index.ts
+```
+
+**Regra importante**:
+- Componentes em `modules/fans/components/` → Usados em múltiplas páginas do módulo
+- Componentes em `pages/[page]/components/` → Usados APENAS naquela página específica
+- Hooks em `modules/fans/hooks/` → Lógica reutilizável do módulo
+- API em `modules/fans/api/` → Chamadas HTTP relacionadas ao módulo
+
+---
+
+## 📁 Padrões de Estrutura
+
+### 1. Componentes
+
+#### Estrutura Obrigatória
+```
+component-name/
+├── component-name.tsx    # Implementação
+└── index.ts              # Exportação
+```
+
+#### Implementação
+```typescript
+// component-name.tsx
+'use client'; // Apenas se necessário (interatividade)
+
+import { type ComponentProps } from 'react';
+
+interface ComponentNameProps {
+  title: string;
+  onAction?: () => void;
+}
+
+export const ComponentName = ({ title, onAction }: ComponentNameProps) => {
+  return (
+    <div>
+      <h1>{title}</h1>
+      <button onClick={onAction}>Action</button>
+    </div>
+  );
+};
+```
+
+#### Exportação
+```typescript
+// index.ts
+export { ComponentName } from './component-name';
+export type { ComponentNameProps } from './component-name'; // Se precisar exportar o tipo
+```
+
+### 2. Páginas
+
+#### Estrutura da Página
+```typescript
+// fans-groups-list.tsx
+'use client';
+
+import { BreadcrumbWrapper } from '@/components/wrappers/breadcrumb-wrapper';
+import { BreadcrumbProps, Button, Search, Typography } from '@uigovpe/components';
+import { Plus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { OrganizedFansGroupTable } from './components/organized-fans-group-table';
+
+export default function FansGroupsListPage() {
+  const router = useRouter();
+  const [search, setSearch] = useState('');
+
+  const breadcrumb: BreadcrumbProps = {
+    items: [{ label: 'Torcidas', url: '/torcidas' }],
+  };
+
+  return (
+    <BreadcrumbWrapper breadcrumb={breadcrumb}>
+      {/* Page content */}
+    </BreadcrumbWrapper>
+  );
+}
+```
+
+#### Exportação da Página
+```typescript
+// index.ts
+export { default as FansGroupsListPage } from './fans-groups-list';
+```
+
+#### Conexão com App Router
+```typescript
+// src/app/(private)/torcidas/page.tsx
+export { FansGroupsListPage as default } from '@fans/pages/fans-groups-list';
+```
+
+### 3. Types
+
+#### Types Globais
+```typescript
+// src/types/fans-group.ts
+export interface FanGroupEntity {
+  id: string;
+  name: string;
+  cnpj: string;
+  contact: string;
+  acronym: string;
+  status: FanGroupStatus;
+}
+
+export enum FanGroupStatus {
+  ACTIVE = 'active',
+  INACTIVE = 'inactive',
+}
+
+export type FanGroupCreateInput = Omit<FanGroupEntity, 'id'>;
+export type FanGroupUpdateInput = Partial<FanGroupCreateInput>;
+```
+
+#### Types Locais
+```typescript
+// Dentro do próprio componente se usado apenas ali
+interface LocalComponentProps {
+  data: string;
+}
+```
+
+### 4. Mocks
+
+```typescript
+// mocks/fans-groups.mock.ts
+import { FanGroupEntity, FanGroupStatus } from '@/types/fans-group';
+
+export const fansGroupsMock: FanGroupEntity[] = [
+  {
+    id: '1',
+    name: 'Nome da Torcida 1',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.ACTIVE,
+  },
+  // ... mais dados
+];
+```
+
+---
+
+## 📝 Convenções de Nomenclatura
+
+### Arquivos e Pastas
+
+| Tipo | Convenção | Exemplo |
+|------|-----------|---------|
+| **Pastas** | kebab-case | `fans-group-new/`, `organized-fans-group-table/` |
+| **Componentes .tsx** | kebab-case | `fans-group-new.tsx`, `input-file.tsx` |
+| **Exportações** | PascalCase | `FansGroupNew`, `InputFile` |
+| **Hooks** | kebab-case com `use-` | `use-fans-group-form.ts`, `use-auth.ts` |
+| **Utils** | kebab-case | `format-date.ts`, `validate-cnpj.ts` |
+| **Types** | kebab-case + `.types.ts` | `fans-group.types.ts`, `user.types.ts` |
+| **API** | kebab-case + `.api.ts` | `fans-groups.api.ts`, `auth.api.ts` |
+| **Schemas** | kebab-case + `.schema.ts` | `fans-group.schema.ts`, `user.schema.ts` |
+| **Constants** | kebab-case | `routes.ts`, `messages.ts` |
+
+### Variáveis e Funções
+
+```typescript
+// ✅ Correto
+const userName = 'John';
+const isActive = true;
+const getUserById = (id: string) => {};
+const handleSubmit = () => {};
+
+// ❌ Incorreto
+const user_name = 'John';
+const IsActive = true;
+const get_user_by_id = (id: string) => {};
+```
+
+### Componentes React
+
+```typescript
+// ✅ Correto - PascalCase
+export const FansGroupTable = () => {};
+export const InputFile = () => {};
+
+// ❌ Incorreto
+export const fansGroupTable = () => {};
+export const inputFile = () => {};
+```
+
+### Enums e Types
+
+```typescript
+// ✅ Correto
+export enum UserRole {
+  ADMIN = 'admin',
+  USER = 'user',
+}
+
+export interface UserEntity {
+  id: string;
+  name: string;
+}
+
+export type UserCreateInput = Omit<UserEntity, 'id'>;
+
+// ❌ Incorreto
+export enum userRole { }
+export interface user_entity { }
+```
+
+---
+
+## 🔗 Sistema de Importações
+
+### Aliases Configurados
+
+```json
+// tsconfig.json
+{
+  "paths": {
+    "@/*": ["./src/*"],
+    "@fans/*": ["./src/modules/fans/*"]
+  }
+}
+```
+
+### Ordem de Importações
+
+```typescript
+// 1. Dependências externas
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { Button, Typography } from '@uigovpe/components';
+import { Plus, X } from 'lucide-react';
+
+// 2. Aliases de módulos
+import { FansGroupsListPage } from '@fans/pages/fans-groups-list';
+
+// 3. Aliases globais
+import { InputFile } from '@/components/input-file';
+import { FanGroupEntity } from '@/types/fans-group';
+import { cn } from '@/lib/cn';
+
+// 4. Importações relativas (apenas para componentes locais)
+import { OrganizedFansGroupTable } from './components/organized-fans-group-table';
+import { fansGroupsMock } from './mocks/fans-groups.mock';
+```
+
+### Regras de Importação
+
+```typescript
+// ✅ Correto - Use aliases
+import { InputFile } from '@/components/input-file';
+import { FansGroupsListPage } from '@fans/pages/fans-groups-list';
+
+// ✅ Correto - Importações relativas para componentes da mesma página
+import { FansTable } from './components/fans-table';
+
+// ❌ Incorreto - Não use paths relativos longos
+import { InputFile } from '../../../components/input-file';
+import { FansGroupsListPage } from '../../../modules/fans/pages/fans-groups-list';
+```
+
+---
+
+## 🎨 Padrões de Código
+
+### React Hooks
+
+```typescript
+// ✅ Correto - Ordem dos hooks
+export const MyComponent = () => {
+  // 1. Context
+  const theme = useTheme();
+
+  // 2. Router
+  const router = useRouter();
+  const pathname = usePathname();
+
+  // 3. State
+  const [data, setData] = useState<Data[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  // 4. Refs
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // 5. Effects
+  useEffect(() => {
+    // Fetch data
+  }, []);
+
+  // 6. Memos
+  const filteredData = useMemo(() => {
+    return data.filter(item => item.active);
+  }, [data]);
+
+  // 7. Callbacks
+  const handleSubmit = useCallback(() => {
+    // Handle submit
+  }, []);
+
+  return <div>Component</div>;
+};
+```
+
+### Event Handlers
+
+```typescript
+// ✅ Correto - Prefixo 'handle'
+const handleClick = () => {};
+const handleSubmit = (e: FormEvent) => {};
+const handleChange = (value: string) => {};
+
+// ❌ Incorreto
+const onClick = () => {};
+const submit = () => {};
+const onChange = () => {};
+```
+
+### Conditional Rendering
+
+```typescript
+// ✅ Correto - Ternário simples ou && para uma condição
+return (
+  <div>
+    {isLoading ? <Spinner /> : <Content data={data} />}
+    {error && <ErrorMessage message={error} />}
+  </div>
+);
+
+// ✅ Correto - Early return para lógica complexa
+if (isLoading) return <Spinner />;
+if (error) return <ErrorMessage message={error} />;
+if (!data) return null;
+
+return <Content data={data} />;
+
+// ❌ Incorreto - Ternários aninhados
+{isLoading ? <Spinner /> : error ? <Error /> : data ? <Content /> : null}
+```
+
+### Props
+
+```typescript
+// ✅ Correto - Desestruturação com types
+interface ButtonProps {
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  variant?: 'primary' | 'secondary';
+}
+
+export const Button = ({
+  label,
+  onClick,
+  disabled = false,
+  variant = 'primary'
+}: ButtonProps) => {
+  return <button onClick={onClick} disabled={disabled}>{label}</button>;
+};
+
+// ❌ Incorreto - Props sem type ou com props direto
+export const Button = (props) => {
+  return <button>{props.label}</button>;
+};
+```
+
+---
+
+## 🧩 Componentes - Boas Práticas
+
+### Quando Criar Componente Local vs Compartilhado
+
+#### Componente Local (`pages/[page]/components/`)
+- Usado APENAS nesta página
+- Lógica específica do domínio da página
+- Não precisa ser configurável
+- Exemplo: `OrganizedFansGroupTable` em `fans-groups-list`
+
+#### Componente Compartilhado (`src/components/`)
+- Usado em múltiplas páginas/módulos
+- Interface genérica e configurável
+- Reutilizável em diferentes contextos
+- Exemplo: `InputFile`, `BreadcrumbWrapper`
+
+### Composição de Componentes
+
+```typescript
+// ✅ Correto - Componente wrapper reutilizável
+export const Card = ({ children, title }: CardProps) => {
+  return (
+    <div className="card">
+      <h3>{title}</h3>
+      <div className="card-content">{children}</div>
+    </div>
+  );
+};
+
+// Uso
+<Card title="Informações">
+  <FansGroupInfo />
+</Card>
+```
+
+### Props Children
+
+```typescript
+// ✅ Correto - Use ReactNode
+interface WrapperProps {
+  children: React.ReactNode;
+  className?: string;
+}
+
+export const Wrapper = ({ children, className }: WrapperProps) => {
+  return <div className={cn('wrapper', className)}>{children}</div>;
+};
+```
+
+---
+
+## 🎨 Separação de Lógica e UI
+
+### Princípio: Custom Hooks Pattern (2 Camadas)
+
+A arquitetura padrão do projeto usa **2 camadas**:
+1. **Hook** → Toda a lógica (estado, side effects, lógica de negócio)
+2. **Componente** → UI pura (JSX e estrutura visual)
+
+### Pattern Básico
+
+```typescript
+// hooks/use-fans-group-form.ts
+import { useState, FormEvent } from 'react'
+import { createFansGroup } from '@/api/fans-groups.api'
+import { useRouter } from 'next/navigation'
+
+export function useFansGroupForm() {
+  const [name, setName] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+    setError(null)
+
+    try {
+      await createFansGroup({ name })
+      router.push('/torcidas')
+    } catch (err) {
+      setError('Erro ao criar torcida')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return {
+    name,
+    setName,
+    loading,
+    error,
+    handleSubmit
+  }
+}
+
+// components/FansGroupForm.tsx
+'use client'
+import { useFansGroupForm } from '@/hooks/use-fans-group-form'
+
+export function FansGroupForm() {
+  const { name, setName, loading, error, handleSubmit } = useFansGroupForm()
+
+  return (
+    <form onSubmit={handleSubmit}>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        disabled={loading}
+      />
+
+      <Button type="submit" loading={loading}>
+        Criar Torcida
+      </Button>
+    </form>
+  )
+}
+```
+
+### Quando Extrair UI Separada (3 Camadas)
+
+**Raramente necessário!** Apenas quando:
+- Mesma UI com múltiplas fontes de lógica (3+ hooks diferentes)
+- Componente de design system altamente reutilizável
+- Testing A/B de diferentes lógicas
+
+```typescript
+// hooks/use-fans-group-create.ts
+export function useFansGroupCreate() {
+  // Lógica de criação
+  return { name, setName, loading, handleSubmit }
+}
+
+// hooks/use-fans-group-edit.ts
+export function useFansGroupEdit(id: string) {
+  // Lógica de edição
+  return { name, setName, loading, handleSubmit }
+}
+
+// components/FansGroupFormUI.tsx (UI pura)
+interface FansGroupFormUIProps {
+  name: string
+  setName: (value: string) => void
+  loading: boolean
+  handleSubmit: (e: FormEvent) => void
+}
+
+export function FansGroupFormUI({ name, setName, loading, handleSubmit }: FansGroupFormUIProps) {
+  return <form onSubmit={handleSubmit}>...</form>
+}
+
+// components/FansGroupCreateForm.tsx (Connected)
+'use client'
+export function FansGroupCreateForm() {
+  const logic = useFansGroupCreate()
+  return <FansGroupFormUI {...logic} />
+}
+
+// components/FansGroupEditForm.tsx (Connected)
+'use client'
+export function FansGroupEditForm({ id }: { id: string }) {
+  const logic = useFansGroupEdit(id)
+  return <FansGroupFormUI {...logic} />
+}
+```
+
+### Regras de Decisão
+
+```
+Preciso reusar a UI COM lógica diferente?
+├─ NÃO → Use 2 camadas (Hook + Component) ✅
+│         Mais simples, menos arquivos
+│
+└─ SIM → Realmente preciso? Já aconteceu 2+ vezes?
+          ├─ NÃO → Use 2 camadas, refatore depois se necessário ✅
+          └─ SIM → Use 3 camadas (Hook + UI + Connected) ⚠️
+```
+
+### Testabilidade
+
+```typescript
+// ✅ Bom: Lógica testável isoladamente
+import { renderHook, act } from '@testing-library/react-hooks'
+import { useFansGroupForm } from './use-fans-group-form'
+
+test('should create fans group', async () => {
+  const { result } = renderHook(() => useFansGroupForm())
+
+  act(() => {
+    result.current.setName('Minha Torcida')
+  })
+
+  await act(async () => {
+    await result.current.handleSubmit()
+  })
+
+  expect(result.current.loading).toBe(false)
+})
+```
+
+### Localização de Hooks
+
+```typescript
+// ✅ Hook usado APENAS em um módulo
+modules/fans/hooks/use-fans-group-form.ts
+
+// ✅ Hook usado em múltiplos módulos
+src/hooks/use-auth.ts
+src/hooks/use-debounce.ts
+
+// ✅ Hook usado APENAS em uma página
+modules/fans/pages/fans-list/hooks/use-table-filters.ts
+```
+
+### Exportação de Hooks
+
+Sempre exporte hooks para permitir reuso:
+
+```typescript
+// components/FansGroupForm/index.ts
+export { FansGroupForm } from './fans-group-form'
+export { useFansGroupForm } from './use-fans-group-form' // ← Exporta hook também!
+
+// Permite reuso em outros lugares:
+import { useFansGroupForm } from '@/components/FansGroupForm'
+
+export function QuickCreateModal() {
+  const { name, setName, handleSubmit } = useFansGroupForm()
+  // UI completamente diferente
+  return <Dialog>...</Dialog>
+}
+```
+
+---
+
+## 🚀 React Server Components (RSC)
+
+### Conceitos Fundamentais
+
+**Server Components (padrão no App Router)**
+- Rodam APENAS no servidor
+- Não vão pro bundle do cliente (0 KB)
+- Não fazem hydration
+- Podem ser `async` e fazer fetch direto
+- Não podem ter interatividade (useState, onClick, etc)
+- Não podem usar hooks do React
+
+**Client Components (marcados com 'use client')**
+- Rodam no servidor (SSR) E no cliente (hydration)
+- Vão pro bundle do cliente
+- Fazem hydration
+- Podem ter interatividade
+- Podem usar todos os hooks do React
+
+### Quando Usar Cada Um
+
+#### ✅ Server Components (sem 'use client')
+
+```typescript
+// app/torcidas/page.tsx (Server Component)
+import { getFansGroups } from '@/api/fans-groups.api'
+import { FansGroupList } from '@/components/FansGroupList'
+
+// ✅ Pode ser async!
+export default async function TorciadasPage() {
+  // ✅ Fetch direto no servidor
+  const groups = await getFansGroups()
+
+  // ✅ Pode acessar variáveis de ambiente secretas
+  const apiKey = process.env.API_SECRET_KEY
+
+  return (
+    <div>
+      <h1>Torcidas Organizadas</h1>
+      <FansGroupList groups={groups} />
+    </div>
+  )
+}
+```
+
+**Use Server Components para:**
+- ✅ Fetch de dados (GET requests)
+- ✅ Renderização de conteúdo estático/dinâmico
+- ✅ Acesso a DB, filesystem, secrets
+- ✅ Leitura de cookies, headers
+- ✅ SEO-friendly content
+- ✅ Reduzir bundle size
+
+#### ✅ Client Components (com 'use client')
+
+```typescript
+// components/FansGroupForm.tsx (Client Component)
+'use client'
+
+import { useState, FormEvent } from 'react'
+
+export function FansGroupForm() {
+  // ✅ Pode usar useState
+  const [name, setName] = useState('')
+
+  // ✅ Pode ter event handlers
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    // lógica
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <button type="submit">Enviar</button>
+    </form>
+  )
+}
+```
+
+**Use Client Components para:**
+- ✅ Interatividade (onClick, onChange, etc)
+- ✅ Hooks do React (useState, useEffect, useContext, etc)
+- ✅ Browser APIs (localStorage, window, document)
+- ✅ Event listeners
+- ✅ Bibliotecas client-only (react-hook-form, etc)
+
+### Composição: Server + Client
+
+O poder está em **compor** ambos:
+
+```typescript
+// app/torcidas/page.tsx (Server Component)
+import { getFansGroups } from '@/api/fans-groups.api'
+import { FansGroupList } from '@/components/FansGroupList' // Server
+import { CreateButton } from '@/components/CreateButton' // Client
+
+export default async function TorciadasPage() {
+  const groups = await getFansGroups() // Fetch no servidor
+
+  return (
+    <div>
+      <div className="flex justify-between">
+        <h1>Torcidas</h1>
+        {/* Client Component - tem interatividade */}
+        <CreateButton />
+      </div>
+
+      {/* Server Component - só renderiza */}
+      <FansGroupList groups={groups} />
+    </div>
+  )
+}
+
+// components/FansGroupList.tsx (Server Component)
+import { FansGroupCard } from './FansGroupCard'
+
+export function FansGroupList({ groups }: { groups: FansGroup[] }) {
+  return (
+    <div className="grid gap-4">
+      {groups.map(group => (
+        <FansGroupCard key={group.id} group={group} />
+      ))}
+    </div>
+  )
+}
+
+// components/FansGroupCard.tsx (Server Component)
+import { CardActions } from './CardActions' // Client
+
+export function FansGroupCard({ group }: { group: FansGroup }) {
+  return (
+    <div className="card">
+      <h3>{group.name}</h3>
+      <p>{group.description}</p>
+      {/* Client Component aninhado para botões interativos */}
+      <CardActions groupId={group.id} />
+    </div>
+  )
+}
+
+// components/CardActions.tsx (Client Component)
+'use client'
+
+export function CardActions({ groupId }: { groupId: string }) {
+  const handleEdit = () => router.push(`/torcidas/${groupId}/editar`)
+
+  return (
+    <div className="flex gap-2">
+      <Button onClick={handleEdit}>Editar</Button>
+    </div>
+  )
+}
+```
+
+### Patterns de Fetch
+
+#### Pattern 1: Server Component com Fetch (Recomendado)
+
+```typescript
+// app/torcidas/page.tsx (Server Component)
+import { getFansGroups } from '@/api/fans-groups.api'
+
+export default async function TorciadasPage() {
+  // Fetch no servidor - rápido, seguro, SEO-friendly
+  const groups = await getFansGroups()
+
+  return <FansGroupList groups={groups} />
+}
+```
+
+**Vantagens:**
+- ✅ Zero JavaScript no cliente para fetch
+- ✅ Dados já vêm no HTML
+- ✅ SEO perfeito
+- ✅ Sem loading states
+- ✅ Pode usar secrets
+
+#### Pattern 2: Server + Client com Initial Data
+
+```typescript
+// app/torcidas/page.tsx (Server)
+export default async function Page() {
+  const groups = await getFansGroups()
+
+  // Passa dados iniciais pro Client Component
+  return <InteractiveFansTable initialData={groups} />
+}
+
+// components/InteractiveFansTable.tsx (Client)
+'use client'
+
+export function InteractiveFansTable({ initialData }: { initialData: FansGroup[] }) {
+  const [data, setData] = useState(initialData) // Usa dados do servidor
+  const [filter, setFilter] = useState('')
+
+  const filtered = data.filter(g =>
+    g.name.toLowerCase().includes(filter.toLowerCase())
+  )
+
+  return (
+    <div>
+      <input
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
+      <Table data={filtered} />
+    </div>
+  )
+}
+```
+
+**Vantagens:**
+- ✅ Dados iniciais do servidor (rápido)
+- ✅ Interatividade no cliente (UX fluida)
+- ✅ SEO preservado
+
+#### Pattern 3: Client com SWR/React Query
+
+```typescript
+// components/FansGroupTable.tsx
+'use client'
+import useSWR from 'swr'
+
+export function FansGroupTable() {
+  const { data, error, isLoading } = useSWR('/api/fans-groups', fetcher)
+
+  if (isLoading) return <Skeleton />
+  if (error) return <Error />
+
+  return <Table data={data} />
+}
+```
+
+**Use quando:**
+- Real-time updates necessários
+- Refetch frequente
+- Cache no cliente importante
+- ❌ Não use se Pattern 1 resolver (é melhor)
+
+### Server Actions (Mutations)
+
+Para POST, PUT, DELETE use Server Actions:
+
+```typescript
+// app/actions/fans-groups.ts
+'use server'
+
+import { revalidatePath } from 'next/cache'
+
+export async function createFansGroup(formData: FormData) {
+  const name = formData.get('name') as string
+
+  // Roda no servidor - seguro!
+  await db.fansGroup.create({
+    data: { name }
+  })
+
+  revalidatePath('/torcidas')
+}
+
+// components/FansGroupForm.tsx
+'use client'
+import { createFansGroup } from '@/app/actions/fans-groups'
+
+export function FansGroupForm() {
+  return (
+    <form action={createFansGroup}>
+      <input name="name" />
+      <button type="submit">Criar</button>
+    </form>
+  )
+}
+```
+
+### Regras de Ouro
+
+1. **Por padrão, use Server Components**
+   - Não adicione 'use client' sem necessidade
+
+2. **Empurre 'use client' para baixo**
+   ```typescript
+   // ❌ Ruim - página inteira é client
+   'use client'
+   export default function Page() {
+     return (
+       <div>
+         <StaticHeader />
+         <InteractiveForm />
+       </div>
+     )
+   }
+
+   // ✅ Bom - só o necessário é client
+   export default function Page() {
+     return (
+       <div>
+         <StaticHeader /> {/* Server Component */}
+         <InteractiveForm /> {/* Client Component */}
+       </div>
+     )
+   }
+   ```
+
+3. **Passe dados do Server pro Client via props**
+   ```typescript
+   // Server Component
+   export default async function Page() {
+     const data = await fetch()
+     return <ClientComponent initialData={data} />
+   }
+   ```
+
+4. **Não tente usar hooks em Server Components**
+   ```typescript
+   // ❌ ERRO!
+   export default async function Page() {
+     const [count, setCount] = useState(0)
+     return <div>{count}</div>
+   }
+
+   // ✅ Correto - marque como client
+   'use client'
+   export default function Page() {
+     const [count, setCount] = useState(0)
+     return <div>{count}</div>
+   }
+   ```
+
+5. **Bundle size importa**
+   ```typescript
+   // ✅ 0KB - lib roda no servidor
+   import heavyLib from 'heavy-lib'
+
+   export default function Page() {
+     const data = heavyLib.process([])
+     return <div>{data}</div>
+   }
+
+   // ❌ 50KB - lib vai pro cliente
+   'use client'
+   import heavyLib from 'heavy-lib'
+
+   export default function Page() {
+     const data = heavyLib.process([])
+     return <div>{data}</div>
+   }
+   ```
+
+### Checklist de Decisão
+
+```
+Preciso de interatividade? (useState, onClick, etc)
+├─ NÃO → Server Component ✅
+│         Não adicione 'use client'
+│
+└─ SIM → Client Component
+          Adicione 'use client'
+          ↓
+          Posso passar dados do server component pai?
+          ├─ SIM → Use initialData pattern
+          └─ NÃO → Use fetch no cliente (SWR/React Query)
+```
+
+---
+
+## 🚀 Next.js App Router - Padrões
+
+### Estrutura de Rotas
+
+```
+app/
+├── layout.tsx                    # Root layout
+├── page.tsx                      # Home page
+│
+├── (private)/                    # Route group (sem afetar URL)
+│   ├── layout.tsx                # Layout privado
+│   └── torcidas/
+│       ├── page.tsx              # /torcidas
+│       └── nova/
+│           └── page.tsx          # /torcidas/nova
+│
+└── (public)/
+    └── login/
+        └── page.tsx              # /login
+```
+
+### Server vs Client Components
+
+Por padrão, componentes no App Router são **Server Components**.
+Use `'use client'` apenas quando necessário.
+
+```typescript
+// ✅ Server Component (padrão) - Sem 'use client'
+// Use para: Fetch de dados, SEO, performance, reduzir bundle
+export default async function Page() {
+  const data = await fetch('...')
+  return <div>Server Component</div>
+}
+
+// ✅ Client Component - Com 'use client'
+// Use para: Interatividade, hooks, event handlers, browser APIs
+'use client'
+
+export default function Page() {
+  const [count, setCount] = useState(0)
+  return <button onClick={() => setCount(count + 1)}>{count}</button>
+}
+```
+
+**Veja a seção "🚀 React Server Components (RSC)" para guia completo.**
+
+### Loading e Error States
+
+```typescript
+// app/torcidas/loading.tsx
+export default function Loading() {
+  return <Spinner />;
+}
+
+// app/torcidas/error.tsx
+'use client';
+
+export default function Error({ error, reset }: ErrorProps) {
+  return (
+    <div>
+      <h2>Algo deu errado!</h2>
+      <button onClick={reset}>Tentar novamente</button>
+    </div>
+  );
+}
+```
+
+---
+
+## 📦 Criando Novo Módulo
+
+### Passo a Passo
+
+#### 1. Criar Estrutura
+```bash
+src/modules/[nome-do-modulo]/
+└── pages/
+    └── [nome-da-pagina]/
+        ├── components/
+        ├── mocks/
+        ├── [nome-da-pagina].tsx
+        └── index.ts
+```
+
+#### 2. Adicionar Alias no `tsconfig.json`
+```json
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@fans/*": ["./src/modules/fans/*"],
+      "@[novo-modulo]/*": ["./src/modules/[novo-modulo]/*"]
+    }
+  }
+}
+```
+
+#### 3. Criar Página Principal
+```typescript
+// src/modules/[modulo]/pages/[pagina]/[pagina].tsx
+'use client';
+
+export default function MinhaPage() {
+  return <div>Minha Página</div>;
+}
+```
+
+#### 4. Exportar Página
+```typescript
+// src/modules/[modulo]/pages/[pagina]/index.ts
+export { default as MinhaPage } from './minha-page';
+```
+
+#### 5. Conectar com App Router
+```typescript
+// src/app/(private)/[rota]/page.tsx
+export { MinhaPage as default } from '@meu-modulo/pages/minha-page';
+```
+
+---
+
+## 🎯 Regras de Qualidade
+
+### ESLint e Prettier
+
+```bash
+# Verificar erros
+npm run lint
+
+# Corrigir erros automaticamente
+npm run lint:fix
+
+# Formatar código
+npm run format
+
+# Verificar formatação
+npm run format:check
+```
+
+### TypeScript Strict
+
+```typescript
+// ✅ Correto - Types explícitos
+const users: User[] = [];
+const handleClick = (event: MouseEvent<HTMLButtonElement>) => {};
+
+// ❌ Incorreto - Any ou inferência ambígua
+const users = []; // any[]
+const handleClick = (event) => {}; // event: any
+```
+
+### Comentários
+
+```typescript
+// ✅ Correto - Comente o "porquê", não o "o quê"
+// Workaround para bug no Safari onde o input não recebe foco
+inputRef.current?.focus();
+
+// ❌ Incorreto - Comentário óbvio
+// Seta o estado como true
+setIsOpen(true);
+```
+
+---
+
+## 🧪 Testes (A Implementar)
+
+### Estrutura de Testes
+```
+[component-name]/
+├── [component-name].tsx
+├── [component-name].test.tsx
+└── index.ts
+```
+
+---
+
+## 🔮 Próximas Implementações
+
+### React Server Components (RSC)
+- [x] Separação explícita de Server e Client Components
+- [x] Patterns de data fetching no servidor
+- [ ] Streaming e Suspense boundaries
+- [ ] Parallel Routes e Intercepting Routes
+
+### Separação Lógica/UI
+- [x] Custom Hooks Pattern (2 camadas)
+- [x] Componentes = UI pura, Hooks = Lógica
+- [ ] Testes unitários de hooks isolados
+- [ ] Documentação de hooks customizados
+
+### API Layer
+- [ ] Cliente HTTP configurado (axios/fetch)
+- [ ] Interceptors para autenticação
+- [ ] Error handling centralizado
+- [ ] Retry logic para requests
+
+### Validação
+- [ ] Implementar Zod para schemas
+- [ ] Validação client-side com react-hook-form
+- [ ] Validação server-side com Server Actions
+- [ ] Mensagens de erro personalizadas
+
+---
+
+## 🎯 Exemplos Práticos: Do e Don't
+
+### ❌ Don't: Client Component desnecessário
+
+```typescript
+// app/torcidas/page.tsx
+'use client' // ❌ Desnecessário!
+
+import { useEffect, useState } from 'react'
+
+export default function Page() {
+  const [data, setData] = useState([])
+
+  useEffect(() => {
+    fetch('/api/fans-groups')
+      .then(res => res.json())
+      .then(setData)
+  }, [])
+
+  return <div>{/* renderiza */}</div>
+}
+```
+
+### ✅ Do: Server Component com fetch direto
+
+```typescript
+// app/torcidas/page.tsx
+import { getFansGroups } from '@/api/fans-groups.api'
+
+export default async function Page() {
+  const data = await getFansGroups() // Fetch no servidor
+
+  return <div>{/* renderiza */}</div>
+}
+```
+
+---
+
+### ❌ Don't: Lógica misturada com UI
+
+```typescript
+// components/FansGroupForm.tsx
+'use client'
+
+export function FansGroupForm() {
+  const [name, setName] = useState('')
+  const [loading, setLoading] = useState(false)
+  const router = useRouter()
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      const res = await fetch('/api/fans-groups', {
+        method: 'POST',
+        body: JSON.stringify({ name })
+      })
+
+      if (!res.ok) throw new Error()
+
+      router.push('/torcidas')
+    } catch {
+      alert('Erro!')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <form onSubmit={handleSubmit}>...</form>
+}
+```
+
+### ✅ Do: Lógica separada em hook
+
+```typescript
+// hooks/use-fans-group-form.ts
+export function useFansGroupForm() {
+  const [name, setName] = useState('')
+  const [loading, setLoading] = useState(false)
+  const router = useRouter()
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await createFansGroup({ name })
+      router.push('/torcidas')
+    } catch {
+      toast.error('Erro ao criar torcida')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return { name, setName, loading, handleSubmit }
+}
+
+// components/FansGroupForm.tsx
+'use client'
+
+export function FansGroupForm() {
+  const { name, setName, loading, handleSubmit } = useFansGroupForm()
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <Input value={name} onChange={(e) => setName(e.target.value)} />
+      <Button loading={loading}>Criar</Button>
+    </form>
+  )
+}
+```
+
+---
+
+### ❌ Don't: Composição incorreta
+
+```typescript
+// app/torcidas/page.tsx
+'use client' // ❌ Marca tudo como client!
+
+export default function Page() {
+  return (
+    <div>
+      <StaticHeader /> {/* Não precisa ser client */}
+      <StaticList /> {/* Não precisa ser client */}
+      <InteractiveButton /> {/* Só esse precisa */}
+    </div>
+  )
+}
+```
+
+### ✅ Do: Composição Server + Client
+
+```typescript
+// app/torcidas/page.tsx (Server Component)
+export default async function Page() {
+  const data = await getFansGroups()
+
+  return (
+    <div>
+      <StaticHeader /> {/* Server Component */}
+      <StaticList data={data} /> {/* Server Component */}
+      <InteractiveButton /> {/* Client Component */}
+    </div>
+  )
+}
+
+// components/InteractiveButton.tsx
+'use client' // ← Só esse tem 'use client'
+
+export function InteractiveButton() {
+  const [open, setOpen] = useState(false)
+  return <button onClick={() => setOpen(!open)}>Toggle</button>
+}
+```
+
+---
+
+### ❌ Don't: Imports relativos longos
+
+```typescript
+import { FansGroupForm } from '../../../components/fans-group-form'
+import { useFansGroups } from '../../../../hooks/use-fans-groups'
+```
+
+### ✅ Do: Use aliases
+
+```typescript
+import { FansGroupForm } from '@/components/fans-group-form'
+import { useFansGroups } from '@fans/hooks/use-fans-groups'
+```
+
+---
+
+### ❌ Don't: Types inline repetidos
+
+```typescript
+// page1.tsx
+export default function Page1() {
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([])
+  // ...
+}
+
+// page2.tsx
+export default function Page2() {
+  const [groups, setGroups] = useState<{ id: string; name: string }[]>([])
+  // ...
+}
+```
+
+### ✅ Do: Types centralizados
+
+```typescript
+// types/fans-group.types.ts
+export interface FansGroup {
+  id: string
+  name: string
+}
+
+// page1.tsx
+import { FansGroup } from '@/types/fans-group.types'
+
+export default function Page1() {
+  const [groups, setGroups] = useState<FansGroup[]>([])
+  // ...
+}
+```
+
+---
+
+### ❌ Don't: Fetch duplicado
+
+```typescript
+// page1.tsx
+const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/fans-groups`)
+const groups = await res.json()
+
+// page2.tsx
+const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/fans-groups`)
+const groups = await res.json()
+```
+
+### ✅ Do: API layer centralizada
+
+```typescript
+// api/fans-groups.api.ts
+const API_URL = process.env.NEXT_PUBLIC_API_URL
+
+export async function getFansGroups(): Promise<FansGroup[]> {
+  const res = await fetch(`${API_URL}/fans-groups`)
+  if (!res.ok) throw new Error('Failed to fetch')
+  return res.json()
+}
+
+// page1.tsx
+import { getFansGroups } from '@/api/fans-groups.api'
+const groups = await getFansGroups()
+
+// page2.tsx
+import { getFansGroups } from '@/api/fans-groups.api'
+const groups = await getFansGroups()
+```
+
+---
+
+### ❌ Don't: Over-engineering (3 camadas sem necessidade)
+
+```typescript
+// use-fans-form.ts
+export function useFansForm() { ... }
+
+// FansFormUI.tsx
+export function FansFormUI(props) { ... }
+
+// FansForm.tsx (só passa props)
+export function FansForm() {
+  const logic = useFansForm()
+  return <FansFormUI {...logic} />
+}
+```
+
+### ✅ Do: Simplicidade (2 camadas)
+
+```typescript
+// use-fans-form.ts
+export function useFansForm() { ... }
+
+// FansForm.tsx
+export function FansForm() {
+  const { name, setName, handleSubmit } = useFansForm()
+  return <form>...</form>
+}
+```
+
+---
+
+## 📚 Referências
+
+### Documentação Oficial
+- [Next.js App Router](https://nextjs.org/docs/app)
+- [React 19](https://react.dev/)
+- [TypeScript](https://www.typescriptlang.org/)
+- [Tailwind CSS](https://tailwindcss.com/)
+
+### UI Components
+- [@uigovpe/components](https://www.npmjs.com/package/@uigovpe/components)
+- [Lucide Icons](https://lucide.dev/)
+
+---
+
+## ✅ Checklists
+
+### Novo Componente
+- [ ] Criar pasta com kebab-case
+- [ ] Criar `[name].tsx` e `index.ts`
+- [ ] Definir interface de Props com TypeScript
+- [ ] Exportar com PascalCase
+- [ ] Decidir: Server ou Client Component?
+  - [ ] Client? Adicionar `'use client'`
+  - [ ] Server? Não adicionar nada
+- [ ] Extrair lógica para hook customizado se necessário
+- [ ] Colocar em local apropriado (global, módulo ou página)
+- [ ] Importar usando aliases
+
+### Novo Hook
+- [ ] Criar arquivo `use-[name].ts`
+- [ ] Implementar lógica (estado, side effects, etc)
+- [ ] Definir interface de retorno clara
+- [ ] Exportar hook
+- [ ] Adicionar `'use client'` no componente que usa o hook
+- [ ] Colocar em local apropriado (global, módulo ou página)
+- [ ] Considerar testes unitários
+
+### Nova API
+- [ ] Criar arquivo `[resource].api.ts`
+- [ ] Definir tipos de request/response
+- [ ] Implementar funções CRUD (get, post, put, delete)
+- [ ] Adicionar error handling
+- [ ] Usar variáveis de ambiente para URLs
+- [ ] Colocar em `src/api/` (global) ou `modules/[module]/api/` (módulo)
+
+### Nova Página
+- [ ] Criar estrutura dentro de módulo
+- [ ] Decidir: Server ou Client Component?
+- [ ] Se Server: usar `async/await` para fetch
+- [ ] Se Client: extrair lógica para hook
+- [ ] Criar pasta `components/` se necessário
+- [ ] Implementar página com types
+- [ ] Criar `index.ts` com export
+- [ ] Conectar com App Router
+- [ ] Testar roteamento
+- [ ] Adicionar loading/error states se necessário
+
+### Novo Módulo
+- [ ] Criar estrutura base em `src/modules/[nome]/`
+- [ ] Criar pastas: `components/`, `hooks/`, `api/`, `types/`, `schemas/`, `pages/`
+- [ ] Adicionar alias no `tsconfig.json`
+- [ ] Criar primeira página
+- [ ] Conectar com App Router
+- [ ] Adicionar types necessários
+- [ ] Documentar estrutura e responsabilidades
+
+---
+
+**Mantenha este documento atualizado conforme o projeto evolui!** 🚀

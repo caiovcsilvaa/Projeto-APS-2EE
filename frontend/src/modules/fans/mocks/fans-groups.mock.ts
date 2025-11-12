@@ -1,0 +1,68 @@
+import { FanGroupEntity, FanGroupStatus } from '@/types/fans-group';
+
+export const fansGroupsMock: FanGroupEntity[] = [
+  {
+    id: '1',
+    name: 'Nome da Torcida 1',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.ACTIVE,
+  },
+  {
+    id: '2',
+    name: 'Nome da Torcida 2',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.ACTIVE,
+  },
+  {
+    id: '3',
+    name: 'Nome da Torcida 3',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.ACTIVE,
+  },
+  {
+    id: '4',
+    name: 'Nome da Torcida 4',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.ACTIVE,
+  },
+  {
+    id: '5',
+    name: 'Nome da Torcida 5',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.INACTIVE,
+  },
+  {
+    id: '6',
+    name: 'Nome da Torcida 6',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.INACTIVE,
+  },
+  {
+    id: '7',
+    name: 'Nome da Torcida 7',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.INACTIVE,
+  },
+  {
+    id: '8',
+    name: 'Nome da Torcida 8',
+    cnpj: '00.000.001/0001-00',
+    contact: '+55 (81) 9 0000-0000',
+    acronym: 'MBPE',
+    status: FanGroupStatus.INACTIVE,
+  },
+];
